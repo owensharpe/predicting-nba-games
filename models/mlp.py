@@ -1,10 +1,10 @@
 """
 Name: mlp.py
 Author: Owen Sharpe
-Description: trains a vanilla feed-forward neural network that predicts the probability the home team wins.
+Description: trains a feed-forward neural network that predicts the probability the home team wins, from the same
+pooled features as the logistic baseline plus pre-game context. Early stopping uses log loss on the val split.
 """
 
-# import libraries
 from pathlib import Path
 
 import numpy as np
@@ -15,13 +15,12 @@ from sklearn.metrics import accuracy_score, brier_score_loss, log_loss, roc_auc_
 
 from sequences import build_dataset
 
-# global variables
 OUT_DIR = Path(__file__).parent / "output"
 CHECKPOINT = OUT_DIR / "mlp.pt"
 PREDICTIONS = OUT_DIR / "mlp_predictions.csv"
 SEED = 4420  # same seed as the LSTM
 
-# model settings; these can be changed, but tune them on val and leave test for the final comparison
+# tune these on val and leave test for the final comparison
 K = 10              # past games per team
 HIDDEN = [64, 32]   # size of each hidden layer
 DROPOUT = 0.3
@@ -29,15 +28,14 @@ LR = 1e-3
 WEIGHT_DECAY = 1e-4
 BATCH_SIZE = 256
 MAX_EPOCHS = 100
-PATIENCE = 5        # stopping after 'PATIENCE' epochs if not better val log loss
+PATIENCE = 5        # epochs without a better val log loss before stopping
 
 
-# mlp network
 class MLP(nn.Module):
     def __init__(self, n_inputs, hidden=HIDDEN, dropout=DROPOUT):
         super().__init__()
 
-        # each hidden layer is linear to ReLU to dropout, then one output for the home win logit
+        # each hidden layer is linear -> ReLU -> dropout, then one output for the home win logit
         layers = []
         for size in hidden:
             layers += [nn.Linear(n_inputs, size), nn.ReLU(), nn.Dropout(dropout)]
@@ -46,19 +44,16 @@ class MLP(nn.Module):
         self.net = nn.Sequential(*layers)
 
     def forward(self, x):
-        return self.net(x).squeeze(1)  # condensing to vector
+        return self.net(x).squeeze(1)  # logit of home win
 
 
-# various helper functions
 def pooled(split_data):
-
     # same features as the logistic baseline
     home_seq, away_seq, ctx, _ = split_data
     return np.hstack([home_seq.mean(axis=1), away_seq.mean(axis=1), ctx]).astype(np.float32)
 
 
 def standardize(features):
-
     # scale every input with train stats only, so val and test never leak
     mean = features["train"].mean(axis=0)
     std = features["train"].std(axis=0)
@@ -74,7 +69,6 @@ def predict(model, x):
 
 
 def metrics(y, p):
-
     # the same four metrics evaluate.py reports
     return {
         "accuracy": accuracy_score(y, p > 0.5),
@@ -84,13 +78,12 @@ def metrics(y, p):
     }
 
 
-# training
 def train(x, y, hidden=HIDDEN, dropout=DROPOUT, lr=LR, weight_decay=WEIGHT_DECAY, verbose=True):
     torch.manual_seed(SEED)
     np.random.seed(SEED)
 
     model = MLP(x["train"].shape[1], hidden, dropout)
-    opt = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=weight_decay)  # using Adam optimizer
+    opt = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=weight_decay)
     loss_fn = nn.BCEWithLogitsLoss()
     x_train, y_train = torch.from_numpy(x["train"]), torch.from_numpy(y["train"])
 
@@ -115,7 +108,7 @@ def train(x, y, hidden=HIDDEN, dropout=DROPOUT, lr=LR, weight_decay=WEIGHT_DECAY
             best_state = {name: w.clone() for name, w in model.state_dict().items()}
         else:
             bad_epochs += 1
-            if bad_epochs == PATIENCE:  # where the cutoff point is for seeing if loss not improving
+            if bad_epochs == PATIENCE:
                 if verbose:
                     print(f"stopping early, best val log loss {best_val:.4f}")
                 break
@@ -135,7 +128,7 @@ def main():
     print(f"games: train {len(y['train']):,}, val {len(y['val']):,}, test {len(y['test']):,} "
           f"({x['train'].shape[1]} inputs per game)\n")
 
-    model, best_val = train(x, y)
+    model, _ = train(x, y)
 
     # save everything needed to rebuild the model later (tensors only, so torch.load works with its defaults)
     torch.save({
@@ -145,7 +138,7 @@ def main():
         "std": torch.from_numpy(std),
     }, CHECKPOINT)
 
-    # score val and test, keeping each game's prediction, so it can be merged with the other models by game_id
+    # keep each game's prediction so evaluate.py can merge it with the other models by game_id
     rows, preds = [], []
     for split in ["val", "test"]:
         p = predict(model, x[split])

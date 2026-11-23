@@ -4,11 +4,8 @@ Author: Shreeya Adhikari
 Description: trains an LSTM that predicts the probability the home team wins. A shared LSTM encodes each team's
 last K games, and a small dense head combines both encodings with pre-game context.
 Early stopping uses log loss on the val split. The test split is only touched in evaluate.py.
-
-Usage: python models/lstm.py [--k 10] [--hidden 64] [--dropout 0.3] [--lr 1e-3] [--epochs 100] [--patience 5]
 """
 
-# import libraries
 import argparse
 from pathlib import Path
 
@@ -19,7 +16,6 @@ from sklearn.metrics import log_loss
 
 from sequences import CTX_FEATS, SEQ_FEATS, build_dataset
 
-# global variables
 OUT_DIR = Path(__file__).parent / "output"
 CHECKPOINT = OUT_DIR / "lstm.pt"
 BATCH_SIZE = 256
@@ -49,7 +45,6 @@ def to_tensors(split_data):
 
 
 def predict(model, split_data):
-    """Home win probabilities for one split."""
     model.eval()
     home_seq, away_seq, ctx, _ = to_tensors(split_data)
     with torch.no_grad():
@@ -57,7 +52,6 @@ def predict(model, split_data):
 
 
 def load_model(path=CHECKPOINT):
-    """Load a trained model and the hyperparameters it was trained with."""
     ckpt = torch.load(path)
     hp = ckpt["hparams"]
     model = GameLSTM(len(SEQ_FEATS), len(CTX_FEATS), hp["hidden"], hp["dropout"])

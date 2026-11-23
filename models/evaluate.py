@@ -8,11 +8,8 @@ Baselines:
   home team    - always pick the home team, with the train home win rate as the probability
   logistic     - logistic regression on each team's average over the same last K games, plus the same context
 If the LSTM can't beat the logistic baseline, the sequence modeling isn't adding anything.
-
-Usage: python models/evaluate.py   (run models/lstm.py, models/bayes.py and models/mlp.py first)
 """
 
-# import libraries
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -24,7 +21,6 @@ from lstm import OUT_DIR, load_model, predict
 from mlp import PREDICTIONS as MLP_PREDICTIONS
 from sequences import build_dataset
 
-# global variables
 CALIBRATION_BINS = 10
 COLORS = {"LSTM": "#2a78d6", "Logistic": "#eb6834"}
 
@@ -39,13 +35,11 @@ def metrics(y, p):
 
 
 def pooled(split_data):
-    """Flatten a split into the logistic baseline's features: each team's mean over its last K games, plus context."""
     home_seq, away_seq, ctx, _ = split_data
     return np.hstack([home_seq.mean(axis=1), away_seq.mean(axis=1), ctx])
 
 
 def calibration_plot(y, preds, path):
-    """Predicted vs observed home win rate in equal-width bins, one line per model."""
     edges = np.linspace(0, 1, CALIBRATION_BINS + 1)
     fig, ax = plt.subplots(figsize=(5.5, 5.5))
     ax.plot([0, 1], [0, 1], color="#9a9a96", linestyle="--", linewidth=1, label="Perfect calibration")
@@ -68,14 +62,8 @@ def calibration_plot(y, preds, path):
     fig.savefig(path, dpi=150)
     plt.close(fig)
 
+
 def bayes_evaluation():
-    """
-    Adds the Bayesian model to the evaluation outputs.
-        - a row in metrics.csv for val and test
-        - a p_bayes column in test_predictions.csv
-        - a third line on calibration.png
-    Called at the end of main()
-    """
     COLORS["Bayesian"] = "#2e9e6b"
     _, hp = load_model()
     _, g = build_dataset(hp["k"])
@@ -99,7 +87,6 @@ def bayes_evaluation():
 
 
 def mlp_evaluation():
-
     COLORS["MLP"] = "#8a5cc2"
     mlp = pd.read_csv(MLP_PREDICTIONS)
 
