@@ -150,6 +150,15 @@ python models/mlp.py
 python models/evaluate.py    # writes metrics.csv, test_predictions.csv and calibration.png with every model
 ```
 
+### App
+
+```bash
+pip install streamlit
+python -m streamlit run app.py
+```
+
+The app shows the models' predictions on the test seasons. It reads `models/output/`, so run `models/evaluate.py` first. Its tabs compare the models' metrics, list every test game with each model's prediction and the result, and show which teams were hardest to predict.
+
 ## Tables
 
 All tables are saved as Parquet in `data/cleaned_data/`.
