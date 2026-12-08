@@ -5,13 +5,11 @@ Description: turns the cleaned tables into model inputs. Each game gets the home
 last K games as sequences, plus pre-game context. Shared by the LSTM and the baselines.
 """
 
-# import libraries
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-# global variables
 CLEAN_DIR = Path(__file__).parent.parent / "data" / "cleaned_data"
 
 # stats from each past game that the LSTM sees at one timestep
@@ -43,7 +41,6 @@ def load_tables():
 
 
 def add_derived(team_games, k):
-    """Add rest_days filling, the new_season flag and the opponent's form going into each game."""
     tg = team_games.copy()
     tg["rest_days"] = tg.rest_days.fillna(MAX_REST).clip(upper=MAX_REST)
     tg["new_season"] = (tg.groupby("team_id").season.diff() != 0).astype(float)
@@ -56,10 +53,6 @@ def add_derived(team_games, k):
 
 
 def build_sequences(tg, k):
-    """
-    Return seq, where seq[r] holds the k games the team in row r played before row r, and a boolean
-    has_hist marking the rows that have k earlier games. Sequences run across seasons.
-    """
     feats = tg[SEQ_FEATS].astype(float)
 
     # standardize with train rows only, so val/test never leak into the scaling
@@ -76,7 +69,6 @@ def build_sequences(tg, k):
 
 
 def context(g):
-    """Pre-game context features for each game in g."""
     home_rest = g.home_rest_days.fillna(MAX_REST).clip(upper=MAX_REST)
     away_rest = g.away_rest_days.fillna(MAX_REST).clip(upper=MAX_REST)
     return np.column_stack([
@@ -90,13 +82,6 @@ def context(g):
 
 
 def build_dataset(k=10):
-    """
-    Build model inputs for every split.
-
-    Returns (data, g). data[split] is a tuple (home_seq, away_seq, ctx, y) of numpy arrays, and g is the
-    games table, one row per game, lined up with those arrays (it has a split column).
-    Games where either team has fewer than k earlier games are dropped, which only affects the start of 2004-05.
-    """
     team_games, games = load_tables()
     tg = add_derived(team_games, k)
     seq, has_hist = build_sequences(tg, k)
